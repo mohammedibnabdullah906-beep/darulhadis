@@ -39,7 +39,14 @@ export default function LoginPage() {
       toast.success(`Welcome, ${user.name}!`);
       navigate(role === 'teacher' ? '/teacher/dashboard' : '/student/dashboard');
     } catch (err) {
-      const msg = err.response?.data?.message || 'Login failed. Check your credentials.';
+      let msg;
+      if (!err.response) {
+        msg = import.meta.env.VITE_API_URL
+          ? 'Cannot reach the server. If this is a new visit, wait a minute and try again (Render free tier wakes up slowly).'
+          : 'Backend is not configured. Set VITE_API_URL on Vercel to your Render URL, then redeploy.';
+      } else {
+        msg = err.response.data?.message || 'Login failed. Check your credentials.';
+      }
       toast.error(msg);
     } finally {
       setLoading(false);

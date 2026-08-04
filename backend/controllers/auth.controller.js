@@ -124,4 +124,23 @@ const seedTeacher = async (req, res) => {
   }
 };
 
-module.exports = { login, getMe, seedTeacher };
+/**
+ * Ensures the default teacher exists (used on server startup in production)
+ */
+const ensureDefaultTeacher = async () => {
+  const existingTeacher = await User.findOne({ role: 'teacher' });
+  if (existingTeacher) return existingTeacher;
+
+  const teacher = await User.create({
+    name:     'Admin Teacher',
+    username: 'teacher',
+    email:    'teacher@school.com',
+    password: 'teacher123',
+    role:     'teacher',
+  });
+
+  console.log('✅ Default teacher account created (teacher / teacher123)');
+  return teacher;
+};
+
+module.exports = { login, getMe, seedTeacher, ensureDefaultTeacher };

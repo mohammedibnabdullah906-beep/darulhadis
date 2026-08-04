@@ -99,6 +99,48 @@ npm run dev
 
 Open `http://localhost:3000` in your browser.
 
+## Deploy to Vercel + Render
+
+The message **"Login failed. Check your credentials."** on the live site usually means the **frontend cannot reach the backend** (wrong/missing env vars or CORS), not that the password is wrong. Wrong password shows **"Invalid username or password."**
+
+### 1. Render (backend)
+
+Create a **Web Service** pointing to the `backend` folder.
+
+| Variable | Example |
+|----------|---------|
+| `MONGODB_URI` | Your MongoDB Atlas connection string |
+| `JWT_SECRET` | A long random secret |
+| `CLIENT_URL` | `https://your-app.vercel.app` |
+| `PORT` | Leave blank — Render sets this |
+
+In **MongoDB Atlas → Network Access**, allow `0.0.0.0/0` (Render has no fixed IP).
+
+After deploy, create the teacher account once:
+
+```text
+POST https://your-app.onrender.com/api/auth/seed-teacher
+```
+
+Test health: `https://your-app.onrender.com/api/health`
+
+### 2. Vercel (frontend)
+
+Create a project from the `frontend` folder.
+
+| Variable | Example |
+|----------|---------|
+| `VITE_API_URL` | `https://your-app.onrender.com` (no trailing slash) |
+
+**Important:** Vite reads `VITE_API_URL` at **build time**. After adding or changing it, click **Redeploy** on Vercel.
+
+### 3. Checklist if login still fails
+
+1. Open browser DevTools → **Network** → try login → see if the request goes to your Render URL or to Vercel `/api/...`
+2. On Render, confirm `CLIENT_URL` exactly matches your Vercel URL (including `https://`)
+3. Wait ~30–60s on first visit (Render free tier sleeps)
+4. Call `seed-teacher` on the **production** Render URL if you never created the teacher account there
+
 ## API Endpoints
 
 | Method | Route | Access | Description |

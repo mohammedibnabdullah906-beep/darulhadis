@@ -3,6 +3,7 @@
  * Sets up Express, Socket.io, MongoDB connection, and all routes
  */
 
+const dns = require('dns');
 const express = require('express');
 const http = require('http');
 const { Server } = require('socket.io');
@@ -13,13 +14,39 @@ const dotenv = require('dotenv');
 // Load environment variables
 dotenv.config();
 
+// mongodb+srv needs DNS SRV lookups; some local/ISP DNS servers refuse them on Windows
+if (process.env.MONGODB_URI?.startsWith('mongodb+srv')) {
+  dns.setServers(['8.8.8.8', '1.1.1.1']);
+}
+
 const app = express();
 const httpServer = http.createServer(app);
+
+// Comma-separated list, e.g. https://myapp.vercel.app,https://myapp-git-main.vercel.app
+const allowedOrigins = (
+  process.env.CLIENT_URL ||
+  'http://localhost:3000,https://darulhadis.vercel.app'
+)
+  .split(',')
+  .map((url) => url.trim())
+  .filter(Boolean);
+
+const corsOptions = {
+  origin(origin, callback) {
+    // Allow server-to-server tools and same-origin requests with no Origin header
+    if (!origin || allowedOrigins.includes(origin)) {
+      callback(null, true);
+      return;
+    }
+    callback(null, false);
+  },
+  credentials: true,
+};
 
 // ─── Socket.io Setup ──────────────────────────────────────────────────────────
 const io = new Server(httpServer, {
   cors: {
-    origin: process.env.CLIENT_URL || 'http://localhost:3000',
+    origin: allowedOrigins,
     methods: ['GET', 'POST'],
     credentials: true,
   },
@@ -29,10 +56,7 @@ const io = new Server(httpServer, {
 app.set('io', io);
 
 // ─── Middleware ───────────────────────────────────────────────────────────────
-app.use(cors({
-  origin: process.env.CLIENT_URL || 'http://localhost:3000',
-  credentials: true,
-}));
+app.use(cors(corsOptions));
 app.use(express.json());
 app.use(express.urlencoded({ extended: true }));
 
@@ -65,11 +89,15 @@ const MONGODB_URI = process.env.MONGODB_URI || 'mongodb://localhost:27017/online
 
 mongoose
   .connect(MONGODB_URI)
-  .then(() => {
+  .then(async () => {
     console.log('✅ MongoDB connected successfully');
+
+    const { ensureDefaultTeacher } = require('./controllers/auth.controller');
+    await ensureDefaultTeacher();
+
     httpServer.listen(PORT, () => {
       console.log(`🚀 Server running on port ${PORT}`);
-      console.log(`🌐 Client URL: ${process.env.CLIENT_URL}`);
+      console.log(`🌐 Client URL: ${process.env.CLIENT_URL || allowedOrigins.join(', ')}`);
     });
   })
   .catch((err) => {
