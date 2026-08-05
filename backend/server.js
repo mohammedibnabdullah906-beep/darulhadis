@@ -3,7 +3,6 @@
  * Sets up Express, Socket.io, MongoDB connection, and all routes
  */
 
-const dns = require('dns');
 const express = require('express');
 const http = require('http');
 const { Server } = require('socket.io');
@@ -14,30 +13,34 @@ const dotenv = require('dotenv');
 // Load environment variables
 dotenv.config();
 
-// mongodb+srv needs DNS SRV lookups; some local/ISP DNS servers refuse them on Windows
-if (process.env.MONGODB_URI?.startsWith('mongodb+srv')) {
-  dns.setServers(['8.8.8.8', '1.1.1.1']);
-}
-
 const app = express();
 const httpServer = http.createServer(app);
 
-// Comma-separated list, e.g. https://myapp.vercel.app,https://myapp-git-main.vercel.app
-const allowedOrigins = (
-  process.env.CLIENT_URL ||
-  'http://localhost:3000,https://darulhadis.vercel.app'
-)
-  .split(',')
-  .map((url) => url.trim())
-  .filter(Boolean);
+// Allow localhost + Vercel in CORS
+const allowedOrigins = [
+  'http://localhost:3000',
+  'http://localhost:3001',
+  'https://darulhadis.vercel.app',
+  'https://darulhadis-git-main-darulhadis.vercel.app',
+];
+
+// Also add CLIENT_URL from env if set
+if (process.env.CLIENT_URL) {
+  process.env.CLIENT_URL.split(',').forEach((url) => {
+    const trimmed = url.trim();
+    if (trimmed && !allowedOrigins.includes(trimmed)) {
+      allowedOrigins.push(trimmed);
+    }
+  });
+}
 
 const corsOptions = {
   origin(origin, callback) {
-    // Allow server-to-server tools and same-origin requests with no Origin header
-    if (!origin || allowedOrigins.includes(origin)) {
-      callback(null, true);
-      return;
-    }
+    // Allow requests with no origin (curl, Postman, server-to-server)
+    if (!origin) return callback(null, true);
+    if (allowedOrigins.includes(origin)) return callback(null, true);
+    // Allow any vercel.app subdomain for preview deployments
+    if (origin.endsWith('.vercel.app')) return callback(null, true);
     callback(null, false);
   },
   credentials: true,
@@ -89,15 +92,11 @@ const MONGODB_URI = process.env.MONGODB_URI || 'mongodb://localhost:27017/online
 
 mongoose
   .connect(MONGODB_URI)
-  .then(async () => {
+  .then(() => {
     console.log('✅ MongoDB connected successfully');
-
-    const { ensureDefaultTeacher } = require('./controllers/auth.controller');
-    await ensureDefaultTeacher();
-
     httpServer.listen(PORT, () => {
       console.log(`🚀 Server running on port ${PORT}`);
-      console.log(`🌐 Client URL: ${process.env.CLIENT_URL || allowedOrigins.join(', ')}`);
+      console.log(`🌐 Allowed origins: ${allowedOrigins.join(', ')}`);
     });
   })
   .catch((err) => {
