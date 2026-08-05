@@ -99,6 +99,26 @@ mongoose
     httpServer.listen(PORT, () => {
       console.log(`🚀 Server running on port ${PORT}`);
       console.log(`🌐 Allowed origins: ${allowedOrigins.join(', ')}`);
+
+      // ─── Self-ping every 14 minutes to prevent Render free tier sleep ────
+      // Render free tier sleeps after 15 min of inactivity - this prevents it
+      const SELF_URL = process.env.RENDER_EXTERNAL_URL
+        || `http://localhost:${PORT}`;
+
+      setInterval(async () => {
+        try {
+          const https = SELF_URL.startsWith('https') ? require('https') : require('http');
+          https.get(`${SELF_URL}/api/health`, (res) => {
+            console.log(`🏓 Self-ping OK [${new Date().toLocaleTimeString()}] status: ${res.statusCode}`);
+          }).on('error', (e) => {
+            console.log(`🏓 Self-ping failed: ${e.message}`);
+          });
+        } catch (e) {
+          console.log('Self-ping error:', e.message);
+        }
+      }, 14 * 60 * 1000); // every 14 minutes
+
+      console.log('⏰ Self-ping started (every 14 min) - server will stay awake!');
     });
   })
   .catch((err) => {
