@@ -35,21 +35,14 @@ if (process.env.CLIENT_URL) {
 }
 
 const corsOptions = {
-  origin(origin, callback) {
-    // Allow requests with no origin (curl, Postman, server-to-server)
-    if (!origin) return callback(null, true);
-    if (allowedOrigins.includes(origin)) return callback(null, true);
-    // Allow any vercel.app subdomain for preview deployments
-    if (origin.endsWith('.vercel.app')) return callback(null, true);
-    callback(null, false);
-  },
+  origin: true,      // reflect the request origin - allows all origins
   credentials: true,
 };
 
 // ─── Socket.io Setup ──────────────────────────────────────────────────────────
 const io = new Server(httpServer, {
   cors: {
-    origin: allowedOrigins,
+    origin: true,
     methods: ['GET', 'POST'],
     credentials: true,
   },
