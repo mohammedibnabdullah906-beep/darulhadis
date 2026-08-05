@@ -13,6 +13,14 @@ const dotenv = require('dotenv');
 // Load environment variables
 dotenv.config();
 
+// Fallback secrets in case env vars are missing on Render
+if (!process.env.JWT_SECRET) {
+  process.env.JWT_SECRET = 'darulhadis_exam_secret_2024';
+}
+if (!process.env.JWT_EXPIRES_IN) {
+  process.env.JWT_EXPIRES_IN = '7d';
+}
+
 const app = express();
 const httpServer = http.createServer(app);
 
@@ -81,7 +89,8 @@ require('./socket/examSocket')(io);
 
 // ─── MongoDB Connection ───────────────────────────────────────────────────────
 const PORT = process.env.PORT || 5000;
-const MONGODB_URI = process.env.MONGODB_URI || 'mongodb://localhost:27017/online_exam_db';
+const MONGODB_URI = process.env.MONGODB_URI
+  || 'mongodb+srv://mohammedibnabdullah906_db_user:ozf4S5TT0m07C0Ui@darulhadis.tw9at8o.mongodb.net/online_exam_db?retryWrites=true&w=majority&appName=darulhadis';
 
 mongoose
   .connect(MONGODB_URI)
